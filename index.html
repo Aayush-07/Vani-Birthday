@@ -76,7 +76,6 @@ dialog p{line-height:1.65}
 #confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .paper{position:absolute;width:8px;height:13px;top:48%;left:50%;background:var(--color);animation:burst 1.1s ease-out both}
 @keyframes burst{0%{transform:translate(0,0) rotate(0)}75%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--spin));opacity:0}}
-#music{position:absolute;z-index:1;right:16px;top:16px;background:var(--cream);color:var(--berry);border:1px solid #e2a1b0;border-radius:100px;padding:8px 12px}
 @media(max-width:720px){main{padding:12px}.card{grid-template-columns:1fr;min-height:0;border-radius:22px}.copy{padding:33px 24px 24px}h1{font-size:clamp(54px,12vw,83px);margin-bottom:18px}.copy p{margin-bottom:0}.actions{margin-top:18px}.stage{min-height:390px}.scene{width:min(90%,360px);margin-top:32px}.girl{scale:.83;transform-origin:bottom left;top:-8%}.hint{bottom:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
@@ -103,7 +102,6 @@ dialog p{line-height:1.65}
   </div>
   <div class="stage">
     <div class="type" aria-hidden="true"><span>HAPPY BIRTHDAY</span><span>HAPPY BIRTHDAY</span><span>HAPPY BIRTHDAY</span></div>
-    <button id="music" type="button" hidden aria-pressed="false">♫ Play song</button>
     <div class="scene">
       <div class="girl" role="img" aria-label="A smiling cartoon girl waving in a striped birthday hat">
         <span class="hair"></span><span class="arm"></span><span class="dress"></span><span class="neck"></span>
@@ -129,7 +127,7 @@ dialog p{line-height:1.65}
   <form method="dialog"><button class="pill">Back to the cake</button></form>
 </dialog>
 <div id="confetti" aria-hidden="true"></div>
-<audio id="song" preload="none"></audio>
+<audio id="song" src="./birthday-song.mp3" preload="auto" autoplay></audio>
 <script>
 const cake = document.querySelector('#cake');
 const candleButton = document.querySelector('#candles-action');
@@ -203,32 +201,26 @@ replay.addEventListener('click', () => {
 });
 document.querySelector('#note').addEventListener('click', () => document.querySelector('#letter').showModal());
 
-const music = document.querySelector('#music');
 const song = document.querySelector('#song');
-// Set to true after adding birthday-song.mp3 alongside index.html.
-const birthdaySongAdded = True;
-if (birthdaySongAdded) {
-  song.src = './birthday-song.mp3';
-  music.hidden = false;
-  function syncMusic() {
-    music.textContent = song.paused ? '♫ Play song' : 'Ⅱ Pause song';
-    music.setAttribute('aria-pressed', String(!song.paused));
-  }
-  song.addEventListener('play', syncMusic);
-  song.addEventListener('pause', syncMusic);
-  song.addEventListener('ended', syncMusic);
-  music.addEventListener('click', async () => {
-    if (!song.paused) {
-      song.pause();
-      return;
+const musicFallback = new AbortController();
+
+function startBirthdaySong() {
+  song.play().then(
+    () => musicFallback.abort(),
+    (error) => {
+      if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+        musicFallback.abort();
+        console.warn('Could not play birthday-song.mp3.', error);
+      }
     }
-    try {
-      await song.play();
-    } catch {
-      hint.textContent = 'The birthday song couldn’t play.';
-    }
-  });
+  );
 }
+
+// A tap or keyboard interaction allows playback on browsers that block autoplay.
+document.addEventListener('click', startBirthdaySong, { capture: true, signal: musicFallback.signal });
+document.addEventListener('keydown', startBirthdaySong, { capture: true, signal: musicFallback.signal });
+song.addEventListener('playing', () => musicFallback.abort(), { once: true });
+startBirthdaySong();
 </script>
 </body>
 </html>
